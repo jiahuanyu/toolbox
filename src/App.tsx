@@ -45,9 +45,11 @@ import { inDesktopApp, selectImageFiles, selectOutputDirectory, selectPdfFiles }
 import { fileName, formatTime, isFinished, statusLabel } from "./lib/format";
 import {
   asciiTable,
+  base64ToText,
   hexToText,
   localDateTimeToTimestamps,
   parseTimestamp,
+  textToBase64,
   textToHex,
   toLocalDateTimeValue
 } from "./lib/utilities";
@@ -69,7 +71,8 @@ type Route =
   | "text-to-hex"
   | "json-formatter"
   | "timestamp-converter"
-  | "ascii-table";
+  | "ascii-table"
+  | "base64-codec";
 
 const navigation: Array<{ id: Route; label: string; icon: typeof Home }> = [
   { id: "tools", label: t("nav.allTools"), icon: LayoutGrid },
@@ -84,6 +87,14 @@ function currentRoute(): Route {
 
 export default function App() {
   const [route, setRoute] = useState<Route>(currentRoute);
+  const [lastActiveTool, setLastActiveTool] = useState<ToolId | undefined>(() => {
+    const initial = currentRoute();
+    return getTool(initial) ? initial as ToolId : undefined;
+  });
+  const [openTools, setOpenTools] = useState<ToolId[]>(() => {
+    const initial = currentRoute();
+    return getTool(initial) ? [initial as ToolId] : [];
+  });
   const initializeJobs = useJobsStore((state) => state.initialize);
   const initializeSettings = useSettingsStore((state) => state.initialize);
   const theme = useSettingsStore((state) => state.theme);
@@ -98,6 +109,14 @@ export default function App() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  useEffect(() => {
+    if (!getTool(route)) return;
+    setLastActiveTool(route as ToolId);
+    setOpenTools((current) =>
+      current.includes(route as ToolId) ? current : [...current, route as ToolId]
+    );
+  }, [route]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -119,41 +138,149 @@ export default function App() {
     setRoute(next);
   };
 
+  const closeTool = (toolId: ToolId) => {
+    const index = openTools.indexOf(toolId);
+    const next = openTools.filter((id) => id !== toolId);
+    setOpenTools(next);
+    if (route === toolId) {
+      const fallback = next[Math.min(index, next.length - 1)];
+      setLastActiveTool(fallback);
+      navigate((fallback || "tools") as Route);
+    }
+  };
+
   return (
     <div className="app-frame">
-      <Sidebar route={route} navigate={navigate} />
+      <Sidebar
+        route={route}
+        navigate={navigate}
+        toolsLandingRoute={(lastActiveTool || "tools") as Route}
+      />
       <main className="main-panel">
         <TopBar navigate={navigate} />
+        {(route === "tools" || Boolean(getTool(route))) && (
+          <WorkspaceTabs
+            route={route}
+            openTools={openTools}
+            navigate={navigate}
+            closeTool={closeTool}
+          />
+        )}
         <div className="page-scroll">
           {(route === "tools" || route === "document") && (
             <ToolsPage navigate={navigate} documentOnly={route === "document"} />
           )}
-          {route === "pdf-to-word" && (
-            <PdfConverterPage navigate={navigate} toolId="pdf-to-word" />
-          )}
-          {route === "pdf-to-markdown" && (
-            <PdfConverterPage navigate={navigate} toolId="pdf-to-markdown" />
-          )}
-          {route === "image-to-text" && (
-            <PdfConverterPage navigate={navigate} toolId="image-to-text" />
-          )}
-          {route === "hex-to-text" && <HexToolPage navigate={navigate} mode="decode" />}
-          {route === "text-to-hex" && <HexToolPage navigate={navigate} mode="encode" />}
-          {route === "json-formatter" && <JsonFormatterPage navigate={navigate} />}
-          {route === "timestamp-converter" && <TimestampPage navigate={navigate} />}
-          {route === "ascii-table" && <AsciiTablePage navigate={navigate} />}
           {route === "tasks" && <TasksPage />}
           {route === "settings" && <SettingsPage />}
+          {openTools.map((toolId) => (
+            <div className="tool-workspace-panel" hidden={route !== toolId} key={toolId}>
+              <ToolWorkspacePage
+                toolId={toolId}
+                active={route === toolId}
+                navigate={navigate}
+              />
+            </div>
+          ))}
         </div>
       </main>
     </div>
   );
 }
 
-function Sidebar({ route, navigate }: { route: Route; navigate: (route: Route) => void }) {
+function ToolWorkspacePage({
+  toolId,
+  active,
+  navigate
+}: {
+  toolId: ToolId;
+  active: boolean;
+  navigate: (route: Route) => void;
+}) {
+  if (toolId === "pdf-to-word" || toolId === "pdf-to-markdown" || toolId === "image-to-text") {
+    return <PdfConverterPage navigate={navigate} toolId={toolId} active={active} />;
+  }
+  if (toolId === "hex-to-text") return <HexToolPage navigate={navigate} mode="decode" />;
+  if (toolId === "text-to-hex") return <HexToolPage navigate={navigate} mode="encode" />;
+  if (toolId === "json-formatter") return <JsonFormatterPage navigate={navigate} />;
+  if (toolId === "timestamp-converter") return <TimestampPage navigate={navigate} />;
+  if (toolId === "ascii-table") return <AsciiTablePage navigate={navigate} />;
+  return <Base64Page navigate={navigate} />;
+}
+
+function WorkspaceTabs({
+  route,
+  openTools,
+  navigate,
+  closeTool
+}: {
+  route: Route;
+  openTools: ToolId[];
+  navigate: (route: Route) => void;
+  closeTool: (toolId: ToolId) => void;
+}) {
+  if (openTools.length === 0) return null;
+  return (
+    <div className="workspace-tabs" aria-label={t("workspace.openTools")}>
+      <button
+        className={`workspace-home-tab ${route === "tools" ? "active" : ""}`}
+        onClick={() => navigate("tools")}
+        title={t("workspace.allTools")}
+      >
+        <LayoutGrid size={15} />
+      </button>
+      <div className="workspace-tab-list">
+        {openTools.map((toolId) => {
+          const tool = getTool(toolId)!;
+          return (
+            <button
+              key={toolId}
+              className={`workspace-tab ${route === toolId ? "active" : ""}`}
+              onClick={() => navigate(toolId as Route)}
+            >
+              <ToolGlyph id={toolId} size={14} />
+              <span>{t(tool.nameKey as Parameters<typeof t>[0])}</span>
+              <i
+                role="button"
+                tabIndex={0}
+                aria-label={t("workspace.close")}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  closeTool(toolId);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeTool(toolId);
+                  }
+                }}
+              >
+                <X size={13} />
+              </i>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Sidebar({
+  route,
+  navigate,
+  toolsLandingRoute
+}: {
+  route: Route;
+  navigate: (route: Route) => void;
+  toolsLandingRoute: Route;
+}) {
   return (
     <aside className="sidebar">
-      <button className="brand" onClick={() => navigate("tools")} aria-label={t("nav.allTools")}>
+      <button
+        className="brand"
+        onClick={() => navigate(toolsLandingRoute)}
+        aria-label={t("nav.allTools")}
+      >
         <span className="brand-mark">
           <WandSparkles size={20} strokeWidth={2.2} />
         </span>
@@ -172,9 +299,9 @@ function Sidebar({ route, navigate }: { route: Route; navigate: (route: Route) =
             active={
               route === item.id ||
               (item.id === "tools" &&
-                ["pdf-to-word", "pdf-to-markdown", "image-to-text", "hex-to-text", "text-to-hex", "json-formatter", "timestamp-converter", "ascii-table"].includes(route))
+                ["pdf-to-word", "pdf-to-markdown", "image-to-text", "hex-to-text", "text-to-hex", "json-formatter", "timestamp-converter", "ascii-table", "base64-codec"].includes(route))
             }
-            onClick={() => navigate(item.id)}
+            onClick={() => navigate(item.id === "tools" ? toolsLandingRoute : item.id)}
           />
         ))}
         <p className="nav-eyebrow nav-section">管理</p>
@@ -432,7 +559,9 @@ function ToolCard({ tool, onClick }: { tool: ToolManifest; onClick: () => void }
 function ToolGlyph({ id, size }: { id: ToolId; size: number }) {
   if (id === "pdf-to-markdown") return <FileCode2 size={size} />;
   if (id === "image-to-text") return <Image size={size} />;
-  if (id === "hex-to-text" || id === "text-to-hex") return <Binary size={size} />;
+  if (id === "hex-to-text" || id === "text-to-hex" || id === "base64-codec") {
+    return <Binary size={size} />;
+  }
   if (id === "json-formatter") return <Braces size={size} />;
   if (id === "timestamp-converter") return <CalendarClock size={size} />;
   if (id === "ascii-table") return <Table2 size={size} />;
@@ -490,10 +619,12 @@ function ToolsPage({
 
 function PdfConverterPage({
   navigate,
-  toolId
+  toolId,
+  active
 }: {
   navigate: (route: Route) => void;
   toolId: ToolId;
+  active: boolean;
 }) {
   const isMarkdown = toolId === "pdf-to-markdown";
   const isImage = toolId === "image-to-text";
@@ -518,7 +649,7 @@ function PdfConverterPage({
   }, [outputDirectory, settings.outputDirectory]);
 
   useEffect(() => {
-    if (!inDesktopApp) return;
+    if (!inDesktopApp || !active) return;
     let dispose: () => void = () => {};
     void getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type === "over") setDragging(true);
@@ -531,7 +662,7 @@ function PdfConverterPage({
       dispose = unlisten;
     });
     return () => dispose();
-  }, []);
+  }, [active]);
 
   const addFiles = (paths: string[]) => {
     const accepted = isImage
@@ -833,6 +964,74 @@ function HexToolPage({
           <header><span>{t("utility.output")}</span><CopyButton value={output} /></header>
           <textarea readOnly value={output} />
           {error && <div className="utility-error"><CircleAlert size={16} />{error}</div>}
+        </section>
+      </div>
+    </UtilityShell>
+  );
+}
+
+function Base64Page({ navigate }: { navigate: (route: Route) => void }) {
+  const [mode, setMode] = useState<"encode" | "decode">("encode");
+  const [input, setInput] = useState("");
+  const result = useMemo(() => {
+    try {
+      return {
+        output: mode === "encode" ? textToBase64(input) : base64ToText(input),
+        error: ""
+      };
+    } catch {
+      return { output: "", error: t("utility.invalidBase64") };
+    }
+  }, [input, mode]);
+
+  return (
+    <UtilityShell
+      navigate={navigate}
+      title={t("tool.base64.name")}
+      subtitle={t("tool.base64.description")}
+    >
+      <div className="codec-mode panel">
+        <button
+          className={mode === "encode" ? "active" : ""}
+          onClick={() => setMode("encode")}
+        >
+          {t("utility.encode")}
+        </button>
+        <button
+          className={mode === "decode" ? "active" : ""}
+          onClick={() => setMode("decode")}
+        >
+          {t("utility.decode")}
+        </button>
+      </div>
+      <div className="utility-grid">
+        <section className="utility-panel panel">
+          <header>
+            <span>{t("utility.input")}</span>
+            <button onClick={() => setInput("")}>{t("utility.clear")}</button>
+          </header>
+          <textarea
+            autoFocus
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder={
+              mode === "encode"
+                ? t("utility.textPlaceholder")
+                : t("utility.base64Placeholder")
+            }
+          />
+        </section>
+        <section className="utility-panel panel">
+          <header>
+            <span>{t("utility.output")}</span>
+            <CopyButton value={result.output} />
+          </header>
+          <textarea readOnly value={result.output} />
+          {result.error && (
+            <div className="utility-error">
+              <CircleAlert size={16} />{result.error}
+            </div>
+          )}
         </section>
       </div>
     </UtilityShell>

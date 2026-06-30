@@ -108,6 +108,36 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .icon-button { width: 35px; display: grid; place-items: center; color: #6d6a74; }
 .task-pill { padding: 0 11px; display: flex; align-items: center; gap: 7px; font-size: 11px; }
 .task-pill b { min-width: 17px; height: 17px; border-radius: 9px; display: grid; place-items: center; color: white; background: #7252e4; font-size: 9px; }
+.workspace-tabs {
+  height: 44px; flex: 0 0 44px; padding: 0 18px; border-bottom: 1px solid #e7e6eb;
+  display: flex; align-items: flex-end; gap: 6px; background: #f7f7f9;
+}
+.workspace-home-tab {
+  width: 36px; height: 35px; margin-bottom: 4px; border: 0; border-radius: 8px;
+  display: grid; place-items: center; color: #85818c; background: transparent; cursor: pointer;
+}
+.workspace-home-tab:hover, .workspace-home-tab.active { color: #6847d8; background: #ebe6ff; }
+.workspace-tab-list {
+  min-width: 0; height: 100%; display: flex; align-items: flex-end; gap: 4px;
+  overflow-x: auto; scrollbar-width: thin;
+}
+.workspace-tab {
+  height: 38px; max-width: 210px; padding: 0 8px 0 12px; border: 1px solid transparent;
+  border-bottom: 0; border-radius: 10px 10px 0 0; display: flex; align-items: center;
+  gap: 7px; color: #77737e; background: transparent; font-size: 11px; cursor: pointer;
+}
+.workspace-tab > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-tab > i {
+  width: 21px; height: 21px; flex: 0 0 21px; border-radius: 6px; display: grid;
+  place-items: center; color: #aaa7b1; font-style: normal;
+}
+.workspace-tab > i:hover { color: #4e4a55; background: #e9e7ec; }
+.workspace-tab:hover { color: #4e4a55; background: #efedf3; }
+.workspace-tab.active {
+  border-color: #dedbe7; color: #6243cc; background: #fff;
+  box-shadow: 0 -2px 8px rgba(54, 47, 75, .04); font-weight: 650;
+}
+.tool-workspace-panel[hidden] { display: none !important; }
 .page-scroll { flex: 1; overflow: auto; position: relative; z-index: 1; }
 .content { width: min(1080px, calc(100% - 72px)); margin: 0 auto; padding: 34px 0 48px; }
 .content.narrow { width: min(940px, calc(100% - 72px)); }
@@ -333,6 +363,14 @@ button.tool-card:hover { border-color: #cfc4f9; transform: translateY(-2px); box
 [data-theme="dark"] .search-results > button:hover,
 [data-theme="dark"] .search-results > button.active { background: #2b273b; }
 [data-theme="dark"] .search-results > p { border-color: #30313a; }
+[data-theme="dark"] .workspace-tabs { border-color: #292b34; background: #15161c; }
+[data-theme="dark"] .workspace-home-tab:hover,
+[data-theme="dark"] .workspace-home-tab.active { color: #bba8ff; background: #2a2440; }
+[data-theme="dark"] .workspace-tab:hover { color: #ddd9e4; background: #24252d; }
+[data-theme="dark"] .workspace-tab.active {
+  border-color: #393a45; color: #bba8ff; background: #1b1c23;
+}
+[data-theme="dark"] .workspace-tab > i:hover { color: #ece8f2; background: #30313a; }
 [data-theme="dark"] .hero {
   border-color: #3d355d;
   background:
@@ -465,6 +503,17 @@ body { font-size: 14px; }
 }
 .utility-error.standalone { margin: 14px 0; }
 .utility-toolbar { margin-bottom: 14px; padding: 10px; display: flex; gap: 8px; }
+.codec-mode {
+  width: max-content; margin-bottom: 14px; padding: 4px; display: flex; gap: 3px;
+}
+.codec-mode button {
+  min-width: 82px; height: 34px; padding: 0 16px; border: 0; border-radius: 8px;
+  color: #85818c; background: transparent; font-size: 12px; cursor: pointer;
+}
+.codec-mode button.active {
+  color: white; background: #7250df; box-shadow: 0 5px 13px rgba(104, 71, 216, .2);
+  font-weight: 650;
+}
 .timestamp-panel { padding: 22px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 18px; }
 .timestamp-input label { margin-bottom: 8px; display: block; color: #716e78; font-size: 11px; font-weight: 650; }
 .timestamp-input > div { display: flex; }
@@ -499,6 +548,7 @@ body { font-size: 14px; }
 [data-theme="dark"] .ascii-table-wrap td { border-color: #2d2e37; }
 [data-theme="dark"] .utility-action { border-color: #3c3d47; color: #d7d3df; background: #24252d; }
 [data-theme="dark"] .utility-action.primary { border-color: #7958e8; color: white; background: #7958e8; }
+[data-theme="dark"] .codec-mode button.active { color: white; background: #7958e8; }
 [data-theme="dark"] .utility-panel textarea,
 [data-theme="dark"] .ascii-search input { color: #e4e1e8; }
 [data-theme="dark"] .timestamp-input input { border-color: #393a45; color: #e4e1e8; background: #202128; }

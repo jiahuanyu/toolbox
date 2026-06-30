@@ -8,7 +8,8 @@ export type ToolId =
   | "text-to-hex"
   | "json-formatter"
   | "timestamp-converter"
-  | "ascii-table";
+  | "ascii-table"
+  | "base64-codec";
 
 export type JobStatus =
   | "queued"

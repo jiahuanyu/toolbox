@@ -96,6 +96,18 @@ export const toolRegistry: readonly ToolManifest[] = [
     inputFormats: [],
     outputFormats: [],
     accent: "violet"
+  },
+  {
+    id: "base64-codec",
+    nameKey: "tool.base64.name",
+    descriptionKey: "tool.base64.description",
+    category: "developer",
+    categoryKey: "tool.base64.badge",
+    route: "base64-codec",
+    executor: "browser",
+    inputFormats: [],
+    outputFormats: [],
+    accent: "blue"
   }
 ] as const;
 

@@ -16,6 +16,31 @@ export function hexToText(value: string): string {
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
+export function textToBase64(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export function base64ToText(value: string): string {
+  const normalized = value.replace(/\s+/g, "");
+  if (!normalized) return "";
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized) || normalized.length % 4 !== 0) {
+    throw new Error("INVALID_BASE64");
+  }
+  try {
+    const binary = atob(normalized);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("INVALID_BASE64");
+  }
+}
+
 export function parseTimestamp(value: string): Date {
   const trimmed = value.trim();
   if (!/^-?\d{1,16}$/.test(trimmed)) throw new Error("INVALID_TIMESTAMP");
