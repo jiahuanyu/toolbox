@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "fixtures": [],
+  "acceptance": {
+    "digitalNormalizedTextRecovery": 0.99,
+    "clearScanCharacterAccuracy": 0.9,
+    "maxQueueSmokeTest": 20,
+    "longDocumentPages": 200
+  }
+}

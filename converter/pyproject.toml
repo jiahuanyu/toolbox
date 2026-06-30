@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toolbox-converter"
+version = "0.1.0"
+description = "Local PDF conversion sidecar for Toolbox"
+requires-python = ">=3.12,<3.14"
+license = { text = "AGPL-3.0-only" }
+dependencies = [
+  "setuptools==80.9.0",
+  "pdf2docx==0.5.13",
+  "PyMuPDF==1.27.2.3",
+  "pymupdf4llm==1.27.2.3",
+  "python-docx==1.2.0",
+  "docxcompose==1.4.0"
+]
+
+[project.optional-dependencies]
+build = ["pyinstaller==6.15.0"]
+test = []
+
+[project.scripts]
+toolbox-converter = "toolbox_converter.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["toolbox_converter*"]
