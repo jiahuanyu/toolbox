@@ -21,7 +21,16 @@ if errorlevel 1 exit /b %errorlevel%
 
 set "CARGO_HOME=%ROOT%\.cargo-local"
 set "RUSTUP_HOME=%ROOT%\.rustup-local"
+set "RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc"
 set "PATH=%CARGO_HOME%\bin;%PATH%"
 
+if not defined TOOLBOX_CONVERTER (
+  if exist "%ROOT%\converter\dist\toolbox-converter.exe" (
+    set "TOOLBOX_CONVERTER=%ROOT%\converter\dist\toolbox-converter.exe"
+  ) else if exist "%ROOT%\binaries\toolbox-converter-x86_64-pc-windows-msvc.exe" (
+    set "TOOLBOX_CONVERTER=%ROOT%\binaries\toolbox-converter-x86_64-pc-windows-msvc.exe"
+  )
+)
+
 cd /d "%ROOT%"
-npm run tauri dev
+cargo run

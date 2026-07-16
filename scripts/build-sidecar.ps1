@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Converter = Join-Path $Root "converter"
 $Tessdata = Join-Path $Converter "resources\tessdata"
-$Binaries = Join-Path $Root "src-tauri\binaries"
+$Binaries = Join-Path $Root "binaries"
 $LocalPython = Join-Path $Converter ".venv\Scripts\python.exe"
 $Python = if (Test-Path $LocalPython) { $LocalPython } else { "python" }
 

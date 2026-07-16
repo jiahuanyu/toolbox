@@ -1,1 +1,0 @@
-{"main-capability":{"identifier":"main-capability","description":"Minimum capabilities for the local Toolbox window","local":true,"windows":["main"],"permissions":["core:default","core:window:allow-set-theme","dialog:allow-open","store:default"]}}

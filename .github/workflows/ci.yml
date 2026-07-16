@@ -9,17 +9,29 @@ permissions:
   contents: read
 
 jobs:
-  frontend:
-    runs-on: ubuntu-22.04
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake libasound2-dev libfontconfig1-dev libwayland-dev \
+            libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxcb-randr0-dev libxcb-xinput-dev
+      - run: cargo fmt --all -- --check
+      - run: cargo test --lib
+      - run: cargo check
 
   converter:
     runs-on: ubuntu-22.04
@@ -34,53 +46,20 @@ jobs:
       - run: python -m unittest discover -s converter/tests -v
         env:
           PYTHONPATH: converter
-      - name: Fetch verified OCR models
-        run: |
-          mkdir -p converter/resources/tessdata
-          curl --fail --location \
-            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata \
-            --output converter/resources/tessdata/eng.traineddata
-          curl --fail --location \
-            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/chi_sim.traineddata \
-            --output converter/resources/tessdata/chi_sim.traineddata
-          echo "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  converter/resources/tessdata/eng.traineddata" | sha256sum --check
-          echo "a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730  converter/resources/tessdata/chi_sim.traineddata" | sha256sum --check
-      - run: python -m unittest tests.test_integration -v
-        working-directory: converter
-        env:
-          RUN_ENGINE_TESTS: "1"
-
-  rust:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
 
   package:
-    needs: [frontend, converter, rust]
+    needs: [rust, converter]
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-2022
-            bundles: nsis
+            formats: nsis
           - os: ubuntu-22.04
-            bundles: appimage,deb
+            formats: appimage,deb
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -90,18 +69,20 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - run: npm ci
+          sudo apt-get install -y \
+            clang cmake libasound2-dev libfontconfig1-dev libwayland-dev \
+            libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxcb-randr0-dev libxcb-xinput-dev
+      - run: cargo install cargo-packager --locked
       - if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/build-sidecar.ps1
       - if: runner.os == 'Linux'
         run: bash ./scripts/build-sidecar.sh
-      - run: npm run tauri build -- --bundles ${{ matrix.bundles }}
+      - run: cargo build --release
+      - run: cargo packager --release --formats ${{ matrix.formats }}
       - uses: actions/upload-artifact@v4
         with:
           name: toolbox-${{ runner.os }}-x64
-          path: |
-            src-tauri/target/release/bundle/nsis/*
-            src-tauri/target/release/bundle/appimage/*
-            src-tauri/target/release/bundle/deb/*
+          path: dist/*

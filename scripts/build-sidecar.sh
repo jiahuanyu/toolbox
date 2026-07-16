@@ -5,7 +5,7 @@ TARGET_TRIPLE="${1:-x86_64-unknown-linux-gnu}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONVERTER="$ROOT/converter"
 TESSDATA="$CONVERTER/resources/tessdata"
-BINARIES="$ROOT/src-tauri/binaries"
+BINARIES="$ROOT/binaries"
 PYTHON="python"
 if [[ -x "$CONVERTER/.venv/bin/python" ]]; then
   PYTHON="$CONVERTER/.venv/bin/python"

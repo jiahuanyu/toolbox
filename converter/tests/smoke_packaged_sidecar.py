@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -13,14 +14,19 @@ from docx import Document
 
 def main() -> int:
     repository = Path(__file__).resolve().parents[2]
-    executable = (
+    candidates = [
+        Path(value)
+        for value in [os.environ.get("TOOLBOX_CONVERTER")]
+        if value
+    ] + [
         repository
-        / "src-tauri"
         / "binaries"
-        / "toolbox-converter-x86_64-pc-windows-msvc.exe"
-    )
-    if not executable.is_file():
-        raise RuntimeError(f"Packaged sidecar not found: {executable}")
+        / "toolbox-converter-x86_64-pc-windows-msvc.exe",
+        repository / "converter" / "dist" / "toolbox-converter.exe",
+    ]
+    executable = next((path for path in candidates if path.is_file()), None)
+    if executable is None:
+        raise RuntimeError(f"Packaged sidecar not found; checked: {candidates}")
 
     with tempfile.TemporaryDirectory(prefix="toolbox-packaged-smoke-") as directory:
         root = Path(directory)

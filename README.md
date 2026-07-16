@@ -1,87 +1,62 @@
 # Toolbox Desktop
 
-面向 Windows 和 Linux 的本地优先工具箱。首个工具将文字型和扫描型
-PDF 转换为可编辑的 DOCX，所有文件处理均在用户电脑上完成。
+面向 Windows 和 Linux 的本地优先工具箱。界面使用 GPUI 和 Rust 实现，
+不依赖 WebView；PDF、图片与 OCR 转换仍由隔离的 Python sidecar 完成。
 
 ## 技术栈
 
-- Tauri 2、Rust：桌面生命周期、最小权限、串行任务队列和 sidecar 管理
-- React 19、TypeScript、Vite、Tailwind CSS、Zustand：可扩展工具界面
-- Python 3.12、pdf2docx、PyMuPDF、Tesseract、python-docx：PDF 转换
+- GPUI 0.2.2、gpui-component 0.5.1：GPU 加速桌面界面
+- Rust、Tokio：应用状态、串行任务队列、持久化与 sidecar 管理
+- Python 3.12、pdf2docx、PyMuPDF、Tesseract、python-docx：文档转换
+- cargo-packager：Windows NSIS、Linux AppImage 与 `.deb`
 
-项目整体采用 `AGPL-3.0-only`。PyMuPDF 同样受 AGPL 约束；闭源分发前
-必须替换转换引擎或取得 Artifex 商业授权。
+项目采用 `AGPL-3.0-only`。PyMuPDF 同样受 AGPL 约束；闭源分发前必须
+替换转换引擎或取得 Artifex 商业授权。
 
 ## 开发
 
-### 前端
+安装最新 Rust stable、Windows C++ Build Tools，或 Linux 的 X11/Wayland、
+Fontconfig 与 XKB 开发依赖。
 
 ```bash
-npm install
-npm run dev
-npm test
-npm run build
+cargo test
+cargo run
 ```
 
-浏览器开发模式可查看和测试界面；文件选择与真实转换只在 Tauri 桌面
-运行时启用。
+Windows 也可以运行 `scripts/dev-desktop.cmd`，它会自动加载 Visual Studio
+编译环境和仓库内的 Rust 工具链。
 
-### 转换引擎
-
-使用 Python 3.12：
-
-```bash
-python -m venv converter/.venv
-converter/.venv/Scripts/python -m pip install -r converter/requirements.lock
-$env:PYTHONPATH = "converter"
-converter/.venv/Scripts/python -m unittest discover -s converter/tests -v
-```
-
-Windows 构建 sidecar：
+构建转换 sidecar：
 
 ```powershell
 ./scripts/build-sidecar.ps1
 ```
 
-Linux：
-
 ```bash
 bash ./scripts/build-sidecar.sh
 ```
 
-脚本会下载固定版本的 `eng`、`chi_sim` OCR 模型并验证 SHA-256，然后生成
-Tauri 所需的目标三元组命名二进制。
-
-### 桌面应用
-
-安装 Rust stable、Windows C++ Build Tools 或 Linux WebKitGTK 依赖后：
+开发时可用 `TOOLBOX_CONVERTER` 指向未打包的 sidecar。正式打包：
 
 ```bash
-npm run tauri dev
-npm run tauri build
+cargo build --release
+cargo packager --release
 ```
-
-发布产物：
-
-- Windows 10/11 x64：NSIS `setup.exe`
-- Ubuntu 22.04/24.04 x64：AppImage、`.deb`
 
 ## 目录
 
 ```text
-src/                 React 应用壳、工具注册表、任务与设置
-src-tauri/           Rust 队列、Tauri 命令、权限和打包配置
-converter/           Python JSONL sidecar、OCR/DOCX 转换
-scripts/             可复现的 sidecar 构建脚本
-tests/golden/        质量验收语料清单
-docs/                架构决策与协议说明
+src/app.rs            GPUI 应用壳、页面和平台交互
+src/*.rs              设置、任务队列、工具模型和本地工具实现
+converter/            Python JSONL sidecar、OCR/DOCX 转换
+binaries/             按目标三元组命名的打包 sidecar
+scripts/              sidecar 与开发构建脚本
+tests/golden/         转换质量验收语料
+docs/                 架构与协议说明
 ```
 
-## 当前产品边界
+## 产品边界
 
-- 扫描件以可编辑文字优先，不承诺原字体、复杂表格、公式、手写体和多栏
-  排版的像素级还原。
-- 首版不支持云端转换、ARM64、macOS、PDF 编辑、Word 预览或动态插件。
-- 任务默认串行执行。应用异常退出时，未完成任务会标记为中断并允许重试。
-
-详细设计见 [架构说明](docs/architecture.md)。
+- 扫描件以可编辑文字优先，不承诺复杂表格、公式、手写体与多栏排版的像素级还原。
+- 首版支持 Windows/Linux x64，不支持云端转换、ARM64、macOS 或动态插件。
+- 任务串行执行；异常退出时未完成任务会标记为中断并允许重试。
