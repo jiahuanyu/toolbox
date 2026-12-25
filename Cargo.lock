@@ -5957,6 +5957,7 @@ dependencies = [
  "base64",
  "chrono",
  "directories",
+ "embed-resource",
  "encoding_rs",
  "gpui",
  "gpui-component",

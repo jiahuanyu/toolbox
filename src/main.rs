@@ -1,4 +1,5 @@
 mod app;
+mod ui;
 
 use anyhow::anyhow;
 use app::ToolboxApp;
@@ -37,7 +38,7 @@ fn main() {
                     size(px(1240.0), px(800.0)),
                     cx,
                 ))),
-                window_min_size: Some(size(px(960.0), px(640.0))),
+                window_min_size: Some(size(px(1240.0), px(800.0))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("Toolbox".into()),
                     ..Default::default()

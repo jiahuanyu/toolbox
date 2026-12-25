@@ -1,4 +1,4 @@
-"""Generate the source PNG used by `tauri icon` without external dependencies."""
+"""Generate the app PNG and multi-resolution Windows ICO without dependencies."""
 
 from __future__ import annotations
 
@@ -6,14 +6,15 @@ import struct
 import zlib
 from pathlib import Path
 
-SIZE = 512
+SOURCE_SIZE = 512
+WINDOWS_ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
-def rounded_square(x: int, y: int, radius: int) -> bool:
-    if radius <= x < SIZE - radius or radius <= y < SIZE - radius:
+def rounded_square(x: float, y: float, radius: int) -> bool:
+    if radius <= x < SOURCE_SIZE - radius or radius <= y < SOURCE_SIZE - radius:
         return True
-    cx = radius if x < radius else SIZE - radius - 1
-    cy = radius if y < radius else SIZE - radius - 1
+    cx = radius if x < radius else SOURCE_SIZE - radius - 1
+    cy = radius if y < radius else SOURCE_SIZE - radius - 1
     return (x - cx) ** 2 + (y - cy) ** 2 <= radius**2
 
 
@@ -28,11 +29,11 @@ def distance_to_segment(
     return ((x - px) ** 2 + (y - py) ** 2) ** 0.5
 
 
-def pixel(x: int, y: int) -> tuple[int, int, int, int]:
+def source_pixel(x: float, y: float) -> tuple[int, int, int, int]:
     if not rounded_square(x, y, 108):
         return 0, 0, 0, 0
 
-    blend = (x + y) / (2 * (SIZE - 1))
+    blend = (x + y) / (2 * (SOURCE_SIZE - 1))
     background = (
         int(132 - 46 * blend),
         int(101 - 48 * blend),
@@ -59,21 +60,61 @@ def png_chunk(kind: bytes, data: bytes) -> bytes:
     )
 
 
-def main() -> None:
+def render_png(size: int) -> bytes:
     rows = bytearray()
-    for y in range(SIZE):
+    scale = SOURCE_SIZE / size
+    for y in range(size):
         rows.append(0)
-        for x in range(SIZE):
-            rows.extend(pixel(x, y))
+        source_y = (y + 0.5) * scale - 0.5
+        for x in range(size):
+            source_x = (x + 0.5) * scale - 0.5
+            rows.extend(source_pixel(source_x, source_y))
 
-    output = Path(__file__).resolve().parents[1] / "assets" / "app-icon.png"
-    output.parent.mkdir(parents=True, exist_ok=True)
     png = bytearray(b"\x89PNG\r\n\x1a\n")
-    png.extend(png_chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE, SIZE, 8, 6, 0, 0, 0)))
+    png.extend(png_chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)))
     png.extend(png_chunk(b"IDAT", zlib.compress(bytes(rows), 9)))
     png.extend(png_chunk(b"IEND", b""))
-    output.write_bytes(png)
-    print(output)
+    return bytes(png)
+
+
+def render_ico(sizes: tuple[int, ...]) -> bytes:
+    images = [(size, render_png(size)) for size in sizes]
+    header_size = 6 + 16 * len(images)
+    offset = header_size
+    directory = bytearray(struct.pack("<HHH", 0, 1, len(images)))
+    payload = bytearray()
+
+    for size, image in images:
+        dimension = 0 if size == 256 else size
+        directory.extend(
+            struct.pack(
+                "<BBBBHHII",
+                dimension,
+                dimension,
+                0,
+                0,
+                1,
+                32,
+                len(image),
+                offset,
+            )
+        )
+        payload.extend(image)
+        offset += len(image)
+
+    return bytes(directory + payload)
+
+
+def main() -> None:
+    assets = Path(__file__).resolve().parents[1] / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+
+    png_output = assets / "app-icon.png"
+    ico_output = assets / "app-icon.ico"
+    png_output.write_bytes(render_png(SOURCE_SIZE))
+    ico_output.write_bytes(render_ico(WINDOWS_ICON_SIZES))
+    print(png_output)
+    print(ico_output)
 
 
 if __name__ == "__main__":

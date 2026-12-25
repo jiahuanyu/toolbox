@@ -2,13 +2,12 @@ use chrono::Local;
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use gpui_component::{
-    Disableable, Icon, IconName, IndexPath, Selectable, Theme as ComponentTheme,
+    Disableable, Icon, IconName, IndexPath, Selectable, Sizable, Theme as ComponentTheme,
     ThemeMode as ComponentThemeMode,
     button::{Button, ButtonVariants},
-    checkbox::Checkbox,
     h_flex,
     input::{Input, InputEvent, InputState},
-    select::{Select, SelectEvent, SelectState},
+    select::{SelectEvent, SelectState},
     v_flex,
 };
 use rfd::FileDialog;
@@ -19,6 +18,8 @@ use toolbox::{
     local_datetime_to_timestamp, local_datetime_value, locate_sidecar, parse_timestamp,
     save_settings, text_to_base64, text_to_hex, timestamp_summary, tool,
 };
+
+use crate::ui::{checkbox, dropdown, switch, tab, tab_bar};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Route {
@@ -802,50 +803,43 @@ impl ToolboxApp {
     }
 
     fn render_tabs(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        h_flex()
-            .h(px(44.0))
+        let mut tabs = vec![
+            tab("工具首页", self.route == Route::Tools)
+                .icon(IconName::LayoutDashboard)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.route = Route::Tools;
+                    cx.notify();
+                })),
+        ];
+
+        tabs.extend(self.open_tools.iter().copied().map(|id| {
+            let name = tool(id).map(|tool| tool.name).unwrap_or(id);
+            tab(name, self.route == Route::Tool(id))
+                .suffix(
+                    Button::new(SharedString::from(format!("close-{id}")))
+                        .icon(IconName::Close)
+                        .tooltip("关闭标签")
+                        .xsmall()
+                        .ghost()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.close_tool(id);
+                            cx.notify();
+                        })),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.route = Route::Tool(id);
+                    cx.notify();
+                }))
+        }));
+
+        div()
+            .h(px(48.0))
             .px_8()
-            .gap_2()
-            .items_center()
+            .flex()
+            .items_end()
             .bg(palette.background)
-            .border_b_1()
-            .border_color(palette.border)
-            .child(
-                Button::new("tab-home")
-                    .icon(IconName::LayoutDashboard)
-                    .tooltip("工具首页")
-                    .ghost()
-                    .selected(self.route == Route::Tools)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.route = Route::Tools;
-                        cx.notify();
-                    })),
-            )
-            .children(self.open_tools.iter().copied().map(|id| {
-                let name = tool(id).map(|tool| tool.name).unwrap_or(id);
-                h_flex()
-                    .items_center()
-                    .child(
-                        Button::new(SharedString::from(format!("tab-{id}")))
-                            .label(name)
-                            .ghost()
-                            .selected(self.route == Route::Tool(id))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.route = Route::Tool(id);
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new(SharedString::from(format!("close-{id}")))
-                            .icon(IconName::Close)
-                            .tooltip("关闭标签")
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.close_tool(id);
-                                cx.notify();
-                            })),
-                    )
-            }))
+            .child(tab_bar().children(tabs))
     }
 
     fn render_tools(&self, palette: Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -1136,22 +1130,17 @@ impl ToolboxApp {
                                                 Button::new("choose-output")
                                                     .icon(IconName::FolderOpen)
                                                     .label(
-                                                        if self
-                                                            .settings
-                                                            .output_directory
-                                                            .is_empty()
+                                                        if self.settings.output_directory.is_empty()
                                                         {
                                                             "选择输出目录".to_string()
                                                         } else {
                                                             self.settings.output_directory.clone()
                                                         },
                                                     )
-                                                    .on_click(cx.listener(
-                                                        |this, _, _, cx| {
-                                                            this.select_output();
-                                                            cx.notify();
-                                                        },
-                                                    )),
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.select_output();
+                                                        cx.notify();
+                                                    })),
                                             ),
                                     )
                                     .when(!is_image, |this| {
@@ -1163,9 +1152,7 @@ impl ToolboxApp {
                                                     div()
                                                         .w_full()
                                                         .h(px(32.0))
-                                                        .child(Select::new(
-                                                            &self.ocr_mode_select,
-                                                        )),
+                                                        .child(dropdown(&self.ocr_mode_select)),
                                                 ),
                                         )
                                     })
@@ -1177,56 +1164,52 @@ impl ToolboxApp {
                                                 h_flex()
                                                     .gap_6()
                                                     .child(
-                                                        Checkbox::new("language-zh")
-                                                            .label("简体中文")
-                                                            .checked(
-                                                                self.settings
-                                                                    .ocr_languages
-                                                                    .contains(
-                                                                        &OcrLanguage::SimplifiedChinese,
-                                                                    ),
-                                                            )
-                                                            .on_click(move |_, _, app| {
-                                                                let _ = language_zh_entity.update(
-                                                                    app,
-                                                                    |this, cx| {
-                                                                        toggle_language(
-                                                                            &mut this
-                                                                                .settings
-                                                                                .ocr_languages,
-                                                                            OcrLanguage::SimplifiedChinese,
-                                                                        );
-                                                                        this.persist_settings();
-                                                                        cx.notify();
-                                                                    },
+                                                        checkbox(
+                                                            "language-zh",
+                                                            "简体中文",
+                                                            self.settings.ocr_languages.contains(
+                                                                &OcrLanguage::SimplifiedChinese,
+                                                            ),
+                                                        )
+                                                        .on_click(move |_, _, app| {
+                                                            let _ = language_zh_entity.update(
+                                                                app,
+                                                                |this, cx| {
+                                                                    toggle_language(
+                                                                    &mut this
+                                                                        .settings
+                                                                        .ocr_languages,
+                                                                    OcrLanguage::SimplifiedChinese,
                                                                 );
-                                                            }),
+                                                                    this.persist_settings();
+                                                                    cx.notify();
+                                                                },
+                                                            );
+                                                        }),
                                                     )
                                                     .child(
-                                                        Checkbox::new("language-en")
-                                                            .label("英文")
-                                                            .checked(
-                                                                self.settings
-                                                                    .ocr_languages
-                                                                    .contains(
-                                                                        &OcrLanguage::English,
-                                                                    ),
-                                                            )
-                                                            .on_click(move |_, _, app| {
-                                                                let _ = language_en_entity.update(
-                                                                    app,
-                                                                    |this, cx| {
-                                                                        toggle_language(
-                                                                            &mut this
-                                                                                .settings
-                                                                                .ocr_languages,
-                                                                            OcrLanguage::English,
-                                                                        );
-                                                                        this.persist_settings();
-                                                                        cx.notify();
-                                                                    },
-                                                                );
-                                                            }),
+                                                        checkbox(
+                                                            "language-en",
+                                                            "英文",
+                                                            self.settings
+                                                                .ocr_languages
+                                                                .contains(&OcrLanguage::English),
+                                                        )
+                                                        .on_click(move |_, _, app| {
+                                                            let _ = language_en_entity.update(
+                                                                app,
+                                                                |this, cx| {
+                                                                    toggle_language(
+                                                                        &mut this
+                                                                            .settings
+                                                                            .ocr_languages,
+                                                                        OcrLanguage::English,
+                                                                    );
+                                                                    this.persist_settings();
+                                                                    cx.notify();
+                                                                },
+                                                            );
+                                                        }),
                                                     ),
                                             ),
                                     )
@@ -1238,25 +1221,21 @@ impl ToolboxApp {
                                                 .child(Input::new(&self.password)),
                                         )
                                         .child(
-                                            Checkbox::new("overwrite")
+                                            switch("overwrite", self.overwrite)
                                                 .label("允许覆盖同名文件")
-                                                .checked(self.overwrite)
                                                 .on_click(move |checked, _, app| {
-                                                    let _ = overwrite_entity.update(
-                                                        app,
-                                                        |this, cx| {
+                                                    let _ =
+                                                        overwrite_entity.update(app, |this, cx| {
                                                             this.overwrite = *checked;
                                                             cx.notify();
-                                                        },
-                                                    );
+                                                        });
                                                 }),
                                         )
                                     })
                                     .when(is_markdown, |this| {
                                         this.child(
-                                            Checkbox::new("embed-images")
+                                            switch("embed-images", self.embed_images)
                                                 .label("内嵌 Markdown 图片")
-                                                .checked(self.embed_images)
                                                 .on_click(move |checked, _, app| {
                                                     let _ = embed_images_entity.update(
                                                         app,
@@ -1766,7 +1745,7 @@ impl ToolboxApp {
                             div()
                                 .w(px(180.0))
                                 .h(px(32.0))
-                                .child(Select::new(&self.theme_select)),
+                                .child(dropdown(&self.theme_select)),
                             palette,
                         ),
                     )
@@ -1793,9 +1772,15 @@ impl ToolboxApp {
                         setting_row(
                             "转换完成后打开文件",
                             "任务成功后自动打开输出文件",
-                            Checkbox::new("setting-open-after")
-                                .label("自动打开")
-                                .checked(self.settings.open_after_complete)
+                            switch(
+                                "setting-open-after",
+                                self.settings.open_after_complete,
+                            )
+                                .tooltip(if self.settings.open_after_complete {
+                                    "已开启"
+                                } else {
+                                    "已关闭"
+                                })
                                 .on_click(move |checked, _, app| {
                                     let _ = open_after_entity.update(app, |this, cx| {
                                         this.settings.open_after_complete = *checked;
@@ -1817,7 +1802,7 @@ impl ToolboxApp {
                             div()
                                 .w(px(180.0))
                                 .h(px(32.0))
-                                .child(Select::new(&self.ocr_mode_select)),
+                                .child(dropdown(&self.ocr_mode_select)),
                             palette,
                         ),
                     )
@@ -1840,9 +1825,9 @@ impl ToolboxApp {
                                 h_flex()
                                     .gap_6()
                                     .child(
-                                        Checkbox::new("setting-zh")
-                                    .label("简体中文")
-                                            .checked(
+                                        checkbox(
+                                            "setting-zh",
+                                            "简体中文",
                                         self.settings
                                             .ocr_languages
                                             .contains(&OcrLanguage::SimplifiedChinese),
@@ -1859,9 +1844,9 @@ impl ToolboxApp {
                                             }),
                                     )
                                     .child(
-                                        Checkbox::new("setting-en")
-                                            .label("英文")
-                                            .checked(
+                                        checkbox(
+                                            "setting-en",
+                                            "英文",
                                                 self.settings
                                                     .ocr_languages
                                                     .contains(&OcrLanguage::English),
@@ -1914,6 +1899,15 @@ impl Render for ToolboxApp {
             component_theme.primary_active = primary.opacity(0.82);
             component_theme.primary_foreground = rgb(0xffffff).into();
             component_theme.ring = primary;
+            component_theme.input = palette.border.into();
+            component_theme.accent = palette.primary_soft.into();
+            component_theme.accent_foreground = palette.primary.into();
+            component_theme.switch = palette.border.into();
+            component_theme.switch_thumb = palette.surface.into();
+            component_theme.tab_bar = palette.background.into();
+            component_theme.tab_foreground = palette.muted.into();
+            component_theme.tab_active = palette.surface.into();
+            component_theme.tab_active_foreground = palette.primary.into();
             component_theme.radius = px(8.0);
             component_theme.radius_lg = px(12.0);
             component_theme.shadow = true;
